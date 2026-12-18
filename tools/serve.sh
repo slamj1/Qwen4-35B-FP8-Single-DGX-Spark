@@ -38,16 +38,24 @@ fi
 
 # Prefer a local snapshot path when it exists; otherwise serve the hub id
 # (vLLM downloads the exact pinned revision on first start).
+# Model must be the FIRST argument after `serve`: vLLM's FlexibleArgumentParser
+# raises "`model` should be provided as the first positional argument when using
+# `vllm serve`" when the command line starts with a flag (e.g. --revision)
+# while --served-model-name is present, even though the model is on the line.
 args=()
 if [ -n "$MODEL_PATH" ] && [ -f "$MODEL_PATH/config.json" ]; then
   MODEL_TARGET="$MODEL_PATH"
 else
   MODEL_TARGET="$MODEL_ID"
+fi
+
+args+=("$MODEL_TARGET")
+
+if [ "$MODEL_TARGET" = "$MODEL_ID" ]; then
   args+=(--revision "$MODEL_REVISION")
 fi
 
 args+=(
-  "$MODEL_TARGET"
   --served-model-name "$SERVED_MODEL_NAME"
   --host "$HOST" --port "$PORT"
   --trust-remote-code
