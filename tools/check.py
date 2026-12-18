@@ -68,9 +68,20 @@ def main():
         ids = [d["id"] for d in m["data"]]
         return model in ids, f"served={ids}"
 
+    def c_think_off_default():
+        """Bare request (no kwargs): the server default must keep thinking off.
+        This is the shape of the Hermes compression call."""
+        r = chat([{"role": "user", "content": "Say hello in one word."}],
+                 max_tokens=60)
+        msg = r["choices"][0]["message"]
+        rc = msg.get("reasoning_content") or msg.get("reasoning") or ""
+        content = msg.get("content") or ""
+        return not rc and bool(content.strip()), f"content={content[:60]!r}"
+
     def c_think_on():
         r = chat([{"role": "user", "content": "What is 17*23? Think briefly."}],
-                 max_tokens=300)
+                 max_tokens=300,
+                 chat_template_kwargs={"enable_thinking": True})
         msg = r["choices"][0]["message"]
         rc = msg.get("reasoning_content") or msg.get("reasoning") or ""
         content = msg.get("content") or ""
@@ -173,7 +184,8 @@ def main():
         return ct > 0, f"{ct} tok in {dt:.1f}s = {ct/dt:.1f} tok/s"
 
     run("models", c_models)
-    run("thinking on", c_think_on)
+    run("thinking off (server default)", c_think_off_default)
+    run("thinking on (opt-in)", c_think_on)
     run("thinking off (chat_template_kwargs)", c_think_off_kwargs)
     run("thinking off (reasoning_effort=none)", c_think_off_effort)
     run("tool call", c_tool_call)

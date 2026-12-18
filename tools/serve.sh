@@ -91,6 +91,17 @@ esac
 if [ "${ENABLE_PREFIX_CACHING:-1}" = "1" ] || [ "${ENABLE_PREFIX_CACHING:-1}" = "true" ]; then
   args+=(--enable-prefix-caching)
 fi
+
+# Thinking mode: OFF by default. This recipe targets compaction/aux use (e.g.
+# Hermes agent compression), where the summary must arrive in `content`, not as
+# reasoning_content: Hermes sends no thinking controls on compression calls and
+# its reasoning fallback is capped at 8K chars. ENABLE_THINKING=true restores
+# the model default (thinking on). Per-request chat_template_kwargs always take
+# precedence over this server default.
+case "${ENABLE_THINKING:-false}" in
+  true|1|on|yes) ;;
+  *) args+=(--default-chat-template-kwargs '{"enable_thinking": false}') ;;
+esac
 if [ -n "${MOE_BACKEND:-marlin}" ] && [ "${MOE_BACKEND:-marlin}" != "auto" ]; then
   args+=(--moe-backend "${MOE_BACKEND:-marlin}")
 fi

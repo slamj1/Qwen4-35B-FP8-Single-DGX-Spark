@@ -24,8 +24,9 @@ Want more speed and accept 4-bit? See
 the faster NVFP4 recipe for the same model and hardware (103.3 tok/s on agent
 turns).
 
-Verified working: chat with thinking on/off, tool calls with round trip, SSE
-streaming, and image input. Release history is in the [changelog](CHANGELOG.md).
+Verified working: chat with thinking off by default (per-request opt-in on),
+tool calls with round trip, SSE streaming, and image input. Release history is
+in the [changelog](CHANGELOG.md).
 
 ## Speed
 
@@ -145,6 +146,12 @@ BF16 caches.
 **Prefix caching** (`ENABLE_PREFIX_CACHING`). On by default; set `0` to turn
 it off.
 
+**Thinking mode** (`ENABLE_THINKING`). Off by default: `tools/serve.sh` passes
+`--default-chat-template-kwargs '{"enable_thinking": false}'` so bare requests
+answer without reasoning — the shape Hermes compaction expects. Set
+`ENABLE_THINKING=true` to restore the model default (thinking on). Per-request
+`chat_template_kwargs` always override the server default.
+
 Setting `SPECULATIVE_CONFIG=off`, `TARGET_QUANTIZATION_CONFIG=off`,
 `KV_CACHE_DTYPE=auto`, `INDEXER_KV_DTYPE=bf16`, `MOE_BACKEND=auto` and
 `ENABLE_PREFIX_CACHING=0` reproduces the stock F00 control settings. The v1.0.0
@@ -200,7 +207,7 @@ the explicit `-arm64-cu132` tag plus digest anyway.
 
 ## API examples
 
-### Chat, thinking on (default)
+### Chat (thinking off by default)
 
 ```bash
 curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' -d '{
@@ -210,15 +217,21 @@ curl http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/jso
 }'
 ```
 
-Reasoning returns in `reasoning_content`; the answer returns in `content`.
+The answer returns in `content`; no `reasoning_content`. This recipe targets
+compaction/aux use (e.g. Hermes agent compression), where the summary must
+arrive in `content` — not as reasoning that can be truncated or trip
+`finish_reason: "length"`. Set `ENABLE_THINKING=true` in `.env` to restore the
+model default (thinking on: reasoning in `reasoning_content`, answer in
+`content`).
 
-### Thinking off
+### Thinking on (per request)
 
-Either of these works:
+Request-level `chat_template_kwargs` always take precedence over the server
+default, so thinking can be opted into per request regardless of
+`ENABLE_THINKING`:
 
 ```jsonc
-{"chat_template_kwargs": {"enable_thinking": false}}
-{"reasoning_effort": "none"}
+{"chat_template_kwargs": {"enable_thinking": true}}
 ```
 
 ### Tool calling
